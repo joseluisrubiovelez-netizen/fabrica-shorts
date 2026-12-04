@@ -37,8 +37,28 @@ def cmd_guiones(a) -> int:
     return 0
 
 
-def aplicar_comandos(db: DB, notif, comandos) -> None:
+def reenviar_pendientes(db: DB, notif, almacen=None) -> None:
+    """Vuelve a mandar a Telegram los vídeos que siguen esperando revisión."""
+    filas = db.videos_en_estado(PENDIENTE)
+    if not filas:
+        notif.enviar("No hay vídeos pendientes de aprobar.")
+    for fila in filas:
+        vid = fila["id"]
+        ruta = Path(fila["ruta"]) if fila["ruta"] else None
+        if (ruta is None or not ruta.exists()) and almacen is not None:
+            ruta = almacen.descargar(vid)
+        if ruta is None or not ruta.exists():
+            notif.enviar(f"No encuentro el archivo del vídeo #{vid} ({fila['titulo']}). "
+                         f"Descártalo con /descartar_{vid}.")
+            continue
+        notif.pedir_aprobacion(vid, ruta, json.loads(fila["meta_json"]))
+
+
+def aplicar_comandos(db: DB, notif, comandos, almacen=None) -> None:
     for orden, vid in comandos:
+        if orden == "pendientes":
+            reenviar_pendientes(db, notif, almacen)
+            continue
         if orden == "estado":
             notif.enviar(texto_estado(db))
             continue
@@ -81,7 +101,7 @@ def cmd_ciclo(a) -> int:
     almacen = Almacen(cfg)
     ahora = datetime.fromisoformat(a.ahora) if a.ahora else datetime.now(timezone.utc)
     L.info("Ciclo en modo %s (%s)", cfg.modo, ahora.isoformat())
-    aplicar_comandos(db, notif, notif.leer_comandos())
+    aplicar_comandos(db, notif, notif.leer_comandos(), almacen)
     if cfg.modo != "dry-run":
         hechos = scheduler.procesar_huecos(
             ahora, cfg, db, lambda v: publicar_video(cfg, db, v, notif, almacen), notif)
@@ -93,11 +113,15 @@ def cmd_ciclo(a) -> int:
         if fila and fila["ruta"]:
             almacen.guardar(vid, Path(fila["ruta"]))
     if cfg.modo != "dry-run":
-        if pipeline.en_cola(db) < int(cfg["cadencia"]["videos_por_dia"]):
-            pend = len(db.videos_en_estado(PENDIENTE))
+        # Solo cuentan los aprobados: con la cola llena de pendientes no se genera nada nuevo.
+        if len(db.videos_en_estado(APROBADO)) < int(cfg["cadencia"]["videos_por_dia"]):
+            pend = db.videos_en_estado(PENDIENTE)
             if pend and db.kv_get("aviso_cola") != ahora.date().isoformat():
-                notif.enviar(f"⏳ Quedan pocos vídeos aprobados. Tienes {pend} esperando "
-                             "revisión (/aprobar_N).")
+                lista = [f"#{v['id']} {v['titulo']}: /aprobar_{v['id']} · /descartar_{v['id']}"
+                         for v in pend]
+                notif.enviar("\n".join(
+                    [f"⏳ Quedan pocos vídeos aprobados. Tienes {len(pend)} esperando revisión:",
+                     *lista, "Para volver a verlos: /pendientes"]))
                 db.kv_set("aviso_cola", ahora.date().isoformat())
         if analytics.toca_informe(db, ahora.date()):
             estado = analytics.recoger(cfg, db)

@@ -122,6 +122,31 @@ def test_interpretar_comandos_de_telegram():
     assert interpretar({"text": "hola"}) is None
 
 
+def test_pendientes_reenvia_los_videos_en_revision(db, tmp_path):
+    from fabrica.notify import interpretar
+    ruta = tmp_path / "v.mp4"
+    ruta.write_bytes(b"x")
+    con_archivo = crear_video(db, PENDIENTE)
+    db.actualizar_video(con_archivo, ruta=str(ruta), meta_json={"titulo": "t"})
+    sin_archivo = crear_video(db, PENDIENTE)
+    db.actualizar_video(sin_archivo, ruta=str(tmp_path / "no.mp4"))
+    crear_video(db, APROBADO)
+    n = NotifFalso()
+    cli.aplicar_comandos(db, n, [interpretar({"text": "/pendientes"})])
+    assert n.aprobaciones == [con_archivo]
+    assert any(f"/descartar_{sin_archivo}" in m for m in n.mensajes)
+
+
+def test_avisa_aunque_la_cola_este_llena_de_pendientes(cfg, db, monkeypatch):
+    import argparse
+    vids = [crear_video(db, PENDIENTE) for _ in range(6)]
+    n = NotifFalso()
+    monkeypatch.setattr(cli, "_contexto", lambda modo: (cfg, db, n))
+    monkeypatch.setattr(pipeline, "rellenar_cola", lambda *a, **k: [])
+    cli.cmd_ciclo(argparse.Namespace(modo=None, ahora="2026-12-01T09:00:00+00:00"))
+    assert any(f"/aprobar_{vids[0]}" in m and "/pendientes" in m for m in n.mensajes)
+
+
 def test_aprobar_sin_numero_pide_el_numero(db):
     n = NotifFalso()
     cli.aplicar_comandos(db, n, [("aprobar", None)])

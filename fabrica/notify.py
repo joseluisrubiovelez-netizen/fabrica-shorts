@@ -16,7 +16,7 @@ API = "https://api.telegram.org/bot{token}/{metodo}"
 LIMITE_VIDEO = 49 * 1024 * 1024
 # Acepta "/aprobar 5" y "/aprobar_5": en Telegram, al tocar un comando de un mensaje solo se
 # envía la parte sin espacios, así que los avisos usan la forma con guion bajo.
-COMANDO = re.compile(r"^/(aprobar|descartar|estado)(?:_(\d+))?(?:@\w+)?(?:\s+(\d+))?", re.I)
+COMANDO = re.compile(r"^/(aprobar|descartar|estado|pendientes)(?:_(\d+))?(?:@\w+)?(?:\s+(\d+))?", re.I)
 REFERENCIA = re.compile(r"#(\d+)")
 # Proporción de los vídeos: sin ella, Telegram a veces los muestra aplastados.
 ANCHO_VIDEO, ALTO_VIDEO = 1080, 1920
@@ -80,7 +80,7 @@ class Notificador:
                                 f"{guia.get(plataforma, '')}\n\nTexto:\n{texto}")
 
     def leer_comandos(self) -> list[tuple[str, int | None]]:
-        """Lee /aprobar N y /descartar N enviados SOLO desde el chat configurado."""
+        """Lee /aprobar N, /descartar N, /estado y /pendientes enviados SOLO desde el chat configurado."""
         if not self.activo:
             return []
         offset = int(self.db.kv_get("telegram_offset", "0") or 0)
