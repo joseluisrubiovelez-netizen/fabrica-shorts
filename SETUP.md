@@ -47,7 +47,7 @@ Debe aparecer un vídeo en `data/videos/00001/final.mp4`.
 2. Escríbele cualquier cosa a tu bot.
 3. Abre en el navegador `https://api.telegram.org/bot<TOKEN>/getUpdates` y copia `"chat":{"id": ...}` en `TELEGRAM_CHAT_ID`.
 
-El bot solo obedece a ese chat. Comandos: `/aprobar 12` (o `/aprobar_12`, que se puede tocar en el aviso), `/descartar 12`, `/estado`. También puedes responder al aviso del vídeo con `/aprobar` a secas.
+El bot solo obedece a ese chat. Comandos: `/aprobar 12` (o `/aprobar_12`, que se puede tocar en el aviso), `/descartar 12`, `/estado`, `/pendientes` (vuelve a mandar los vídeos sin revisar; se atiende en el siguiente ciclo horario). También puedes responder al aviso del vídeo con `/aprobar` a secas.
 
 ## 3. Guiones: Gemini y Groq — 5 min
 
