@@ -107,7 +107,7 @@ def cmd_ciclo(a) -> int:
             ahora, cfg, db, lambda v: publicar_video(cfg, db, v, notif, almacen), notif)
         if hechos:
             L.info("Huecos publicados: %s", hechos)
-    nuevos = pipeline.rellenar_cola(cfg, db, notif)
+    nuevos = pipeline.rellenar_cola(cfg, db, notif, ahora=ahora)
     for vid in nuevos:
         fila = db.video(vid)
         if fila and fila["ruta"]:
