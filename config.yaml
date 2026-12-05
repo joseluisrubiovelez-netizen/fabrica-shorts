@@ -12,7 +12,10 @@ cadencia:
   jitter_minutos: 12
   # Un hueco se considera perdido si han pasado más de estas horas sin publicar.
   tolerancia_retraso_horas: 3
-  # Vídeos aprobados/generados que se intenta tener siempre en cola.
+  # En modo review se generan `videos_por_dia` cada día, a partir de esta hora, aunque queden
+  # vídeos sin revisar. Se deja de generar si ya hay `cola_objetivo` aprobados.
+  hora_generacion: 8
+  # Vídeos que se intenta tener siempre en cola.
   cola_objetivo: 6
   # Máximo de vídeos generados por cada ejecución (para no alargar los jobs).
   max_generar_por_ejecucion: 2

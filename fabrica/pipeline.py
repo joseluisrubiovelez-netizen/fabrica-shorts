@@ -5,8 +5,10 @@ import json
 import random
 import shutil
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from . import audio, guiones, imagenes, qa, render, subtitulos, voz
 from .config import Config
@@ -235,10 +237,6 @@ class _Crono:
         self.t = ahora
 
 
-def en_cola(db: DB) -> int:
-    return len(db.videos_en_estado(PENDIENTE, APROBADO))
-
-
 def asegurar_guiones(cfg: Config, db: DB, serie_id: str) -> Any | None:
     disponibles = db.guiones_disponibles(serie_id)
     if not disponibles:
@@ -249,13 +247,32 @@ def asegurar_guiones(cfg: Config, db: DB, serie_id: str) -> Any | None:
     return disponibles[0] if disponibles else None
 
 
+def faltan_hoy(cfg: Config, db: DB, ahora: datetime) -> int:
+    """Vídeos que quedan por generar hoy (hora local). Antes de `hora_generacion`, ninguno."""
+    zona = ZoneInfo(cfg.get("zona_horaria", "Europe/Madrid"))
+    local = ahora.astimezone(zona)
+    if local.hour < int(cfg["cadencia"]["hora_generacion"]):
+        return 0
+    filas = db.con.execute("SELECT creado FROM videos WHERE estado != ?", (DESCARTADO,))
+    hechos = sum(datetime.fromisoformat(f["creado"]).astimezone(zona).date() == local.date()
+                 for f in filas)
+    return max(0, int(cfg["cadencia"]["videos_por_dia"]) - hechos)
+
+
 def rellenar_cola(cfg: Config, db: DB, notif: Notificador | None = None,
-                  maximo: int | None = None) -> list[int]:
+                  maximo: int | None = None, ahora: datetime | None = None) -> list[int]:
+    """Con `ahora` y en modo review genera la tanda del día aunque queden vídeos sin revisar:
+    solo los aprobados cuentan para `cola_objetivo`."""
     objetivo = int(cfg["cadencia"]["cola_objetivo"])
     maximo = maximo if maximo is not None else int(cfg["cadencia"]["max_generar_por_ejecucion"])
+    diario = ahora is not None and cfg.modo == "review"
+    if diario:
+        maximo = min(maximo, faltan_hoy(cfg, db, ahora))
+    estados = (APROBADO,) if diario else (PENDIENTE, APROBADO)
     hechos: list[int] = []
     intentos = 0
-    while (cfg.modo == "dry-run" or en_cola(db) < objetivo) and len(hechos) < maximo \
+    while (cfg.modo == "dry-run" or len(db.videos_en_estado(*estados)) < objetivo) \
+            and len(hechos) < maximo \
             and intentos < maximo * 2:
         intentos += 1
         serie_id = guiones.elegir_serie(cfg, db)

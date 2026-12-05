@@ -62,6 +62,29 @@ def test_rellenar_cola_respeta_objetivo_y_maximo(cfg, db, monkeypatch):
     assert pipeline.rellenar_cola(cfg, db, maximo=5) == []   # cola llena
 
 
+def test_genera_cada_dia_aunque_haya_pendientes_sin_revisar(cfg, db, monkeypatch):
+    from datetime import datetime
+
+    def producir_falso(cfg_, db_, fila, notif=None):
+        vid = crear_video(db_, PENDIENTE)
+        db_.con.execute("UPDATE videos SET creado=? WHERE id=?", (ahora.isoformat(), vid))
+        db_.marcar_guion_usado(fila["id"])
+        return vid
+    monkeypatch.setattr(pipeline, "producir", producir_falso)
+    for _ in range(6):                                      # cola llena de días anteriores
+        vid = crear_video(db, PENDIENTE)
+        db.con.execute("UPDATE videos SET creado='2026-11-23T11:00:00+00:00' WHERE id=?", (vid,))
+
+    ahora = datetime.fromisoformat("2026-12-01T05:00:00+00:00")     # 06:00 en Madrid
+    assert pipeline.rellenar_cola(cfg, db, ahora=ahora) == []
+    ahora = datetime.fromisoformat("2026-12-01T08:00:00+00:00")
+    assert len(pipeline.rellenar_cola(cfg, db, ahora=ahora)) == 2   # máximo por ejecución
+    assert len(pipeline.rellenar_cola(cfg, db, ahora=ahora)) == 1   # completa los 3 del día
+    assert pipeline.rellenar_cola(cfg, db, ahora=ahora) == []
+    ahora = datetime.fromisoformat("2026-12-02T08:00:00+00:00")
+    assert len(pipeline.rellenar_cola(cfg, db, ahora=ahora)) == 2
+
+
 def test_series_se_reparten_por_peso(cfg, db):
     for _ in range(10):
         crear_video(db, PENDIENTE, serie="expedientes")

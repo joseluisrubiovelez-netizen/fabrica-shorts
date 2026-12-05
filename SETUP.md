@@ -158,6 +158,6 @@ Ten en cuenta que en un repositorio público el código y la base de datos (guio
 
 ## 13. Uso diario
 
-- **Semanas 1-2 (`review`)**: te llega cada vídeo por Telegram; tocas `/aprobar_N` o `/descartar_N` en el aviso. Solo se publica lo aprobado, a las horas de `config.yaml`.
+- **Semanas 1-2 (`review`)**: te llega cada vídeo por Telegram; tocas `/aprobar_N` o `/descartar_N` en el aviso. Solo se publica lo aprobado, a las horas de `config.yaml`. Cada día, a partir de `hora_generacion`, se generan `videos_por_dia` vídeos aunque no hayas revisado los anteriores.
 - **Después (`auto`)**: cambia la variable `FABRICA_MODO` a `auto`. Si algo falla (token caducado, cuota agotada, QA fallido), te llega un aviso.
 - **Los lunes** se genera el informe semanal en `data/informes/` (en la rama `estado`).
